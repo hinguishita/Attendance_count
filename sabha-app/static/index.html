@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parivar Sabha Attendance</title>
+<meta name="claude:search" content="A tap-to-count attendance page for a weekly Sunday sabha. Search a devotee's name, tap it to mark present, and see the total head count for meal preparation, including unnamed guests.">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--ink:#231f1a;--mute:#6d655a;--line:#e4ddd0;--acc:#b4530a;--on:#1d7a46;--onbg:#e3f4e9}
+@media (prefers-color-scheme:dark){:root{--bg:#171512;--card:#211e1a;--ink:#f1ece3;--mute:#a89f92;--line:#38332c;--acc:#f08a3c;--on:#6fd39a;--onbg:#17321f}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:0 12px 40px}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-sizing:border-box}
+button{cursor:pointer}[hidden]{display:none!important}
+.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+</style>
+</head>
+<body>
+<section id="welcome" aria-label="Welcome">
+  <div>
+    <div class="nav"><span>Parivar Sabha</span><span>Attendance</span></div>
+    <p class="hello">Welcome to</p>
+    <h2>Parivar Sabha Attendance</h2>
+    <div class="eyebrow">Sunday weekly forum</div>
+    <p>Record attendance and get an accurate head count for meal preparation.</p>
+    <div class="cta"><button id="start">Start attendance</button><button id="seehist">View history</button></div>
+    <h3>How it works</h3>
+    <ol class="steps">
+      <li><b>01</b><strong>Add names</strong><span>Upload your Excel list once.</span></li>
+      <li><b>02</b><strong>Mark present</strong><span>Search a name and tap it.</span></li>
+      <li><b>03</b><strong>Add guests</strong><span>Count visitors without a name.</span></li>
+      <li><b>04</b><strong>Share the count</strong><span>Copy the total for the kitchen.</span></li>
+    </ol>
+  </div>
+</section>
+<main>
+<style>
+header{position:sticky;top:0;background:var(--bg);padding:10px 0;border-bottom:1px solid var(--line);z-index:2}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{font-size:18px;margin:0}
+.total{text-align:center;margin:6px 0}
+#total{font-size:64px;font-weight:800;color:var(--acc);line-height:1;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:14px}
+.row{display:flex;gap:8px;margin-top:8px}.row>*{flex:1;min-width:0}
+</style>
+<header>
+  <div class="top"><h1>Parivar Sabha Attendance</h1><button id="home" aria-label="Opening page">⌂</button><input type="date" id="date" aria-label="Sabha date"><button id="opendash">Dashboard</button></div>
+  <div class="total"><div id="total" aria-live="polite">0</div><div class="sub" id="break">Loading…</div></div>
+  <div class="row"><button id="gminus">− Guest</button><button id="gplus">+ Guest (no name)</button></div>
+  <div class="row"><input id="q" type="search" placeholder="Search name…" autocomplete="off"></div>
+  <button id="addq" class="primary" hidden style="width:100%;margin-top:8px"></button>
+</header>
+<style>
+#note{margin:10px 0;color:var(--mute);font-size:14px}
+ul{list-style:none;padding:0;margin:8px 0}
+li{display:flex;gap:6px;margin-bottom:6px}
+li .name{flex:1;text-align:left;min-height:48px;display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}
+li.on .name{background:var(--onbg);border-color:var(--on);font-weight:600}
+li.on .name::after{content:"✓ Present";color:var(--on);font-size:13px;white-space:nowrap}
+</style>
+<div id="note"></div>
+<ul id="list"></ul>
+<div style="position:sticky;bottom:0;background:var(--bg);padding:8px 0;z-index:1">
+  <div id="saved" role="status" class="sub" style="text-align:center"></div>
+  <button id="save" class="primary" style="width:100%">Save attendance</button>
+</div>
+<style>
+details{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px}
+summary{cursor:pointer;font-weight:600}
+textarea{width:100%;margin:8px 0}
+</style>
+<details id="manage">
+  <summary>Add names / manage list</summary>
+  <p><label for="file"><b>Upload Excel file</b> (.xlsx or .csv). Do this only once.</label></p>
+  <input type="file" id="file" accept=".xlsx,.csv" style="width:100%">
+  <div id="pick" hidden>
+    <p class="sub">Which column has the names? <select id="col"></select></p>
+    <p class="sub" id="preview"></p>
+    <button id="addfile" class="primary" style="width:100%"></button>
+  </div>
+  <p class="sub">Or paste names, one per line.</p>
+  <textarea id="bulk" rows="6" placeholder="Ramesh Patel&#10;Suresh Shah"></textarea>
+  <div class="row"><button id="import" class="primary">Add these names</button><button id="edit">Remove names</button></div>
+  <div class="row"><button id="copy">Copy today's count for the kitchen</button></div>
+</details>
+
+<details>
+  <summary>Where is my data saved?</summary>
+  <p class="sub">In the database on the computer running this app (SQLite file sabha.db, or your PostgreSQL server). Back it up regularly.</p>
+  <p class="sub">Each date is saved separately. Removing a name keeps its past attendance.</p>
+</details>
+</main>
+<style>
+aside{position:fixed;top:0;right:0;bottom:0;width:min(340px,90vw);background:var(--card);border-left:1px solid var(--line);padding:12px;overflow-y:auto;box-sizing:border-box;z-index:5;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s}
+aside.open{transform:none;visibility:visible}
+aside h2{font-size:17px;margin:0}
+.tiles{display:flex;gap:6px;margin:12px 0}
+.tiles div{flex:1;border:1px solid var(--line);border-radius:10px;padding:8px;font-size:12px;color:var(--mute)}
+.tiles b{display:block;font-size:22px;color:var(--ink)}
+.bar{display:grid;grid-template-columns:54px 1fr 58px;gap:8px;align-items:center;width:100%;border:0;background:none;padding:7px 0;font-size:13px;text-align:left}
+.bar i{display:block;height:14px;background:var(--acc);border-radius:0 4px 4px 0;border-left:1px solid var(--line);min-width:0}
+.bar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+@media (min-width:1000px){main{margin-right:max(360px,calc(50% - 320px))}aside{transform:none;visibility:visible}#opendash,#closedash{display:none}}
+</style>
+<aside id="dash" aria-label="History dashboard">
+  <div class="top"><h2>Attendance history</h2><button id="closedash">Close</button></div>
+  <div class="tiles">
+    <div>Last Sunday<b id="s-last">–</b></div>
+  </div>
+  <p class="sub">Last 12 Sundays. Tap a bar to open that date.</p>
+  <div id="hlist"></div>
+</aside>
+<script>
+const $=id=>document.getElementById(id);
+let people=[],present=new Set(),guests=0,editing=false,ready=false,hist=[],busy=0;
+let pin='';try{pin=localStorage.getItem('pin')||''}catch{}
+const iso=x=>[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');
+const d=new Date();d.setDate(d.getDate()+(7-d.getDay())%7);$('date').value=iso(d);
+const note=t=>{$('note').textContent=t};
+
+async function api(path,opts={}){
+  const sent=pin;
+  const r=await fetch('/api/'+path,{...opts,headers:{'X-Pin':pin,...opts.headers},signal:AbortSignal.timeout(20000)});
+  if(r.status===401){if(pin===sent){pin=prompt('Enter the volunteer PIN')||'';try{localStorage.setItem('pin',pin)}catch{}}if(pin)return api(path,opts)}
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).detail||'Server error');
+  return r.json();
+}
+const fail=e=>note('Not saved or loaded: '+e.message+'. Check the connection and try again.');
+function apply(a){present=new Set(a.present);guests=a.guests;paint()}
+
+async function refresh(){
+  const day=$('date').value;if(!day||busy)return;
+  try{
+    const [p,a,h]=await Promise.all([api('devotees'),api('attendance/'+day),api('history')]);
+    if(day!==$('date').value||busy)return;
+    const changed=JSON.stringify(p)!==JSON.stringify(people);
+    people=p;hist=h;ready=true;present=new Set(a.present);guests=a.guests;
+    changed?draw():paint();
+  }catch(e){fail(e)}
+}
+async function change(path,method){
+  $('saved').textContent='';busy++;
+  try{apply(await api(path,{method}))}catch(e){fail(e)}
+  busy--;
+}
+const toggle=id=>change('attendance/'+$('date').value+'/'+id,present.has(id)?'DELETE':'PUT');
+
+const rows=new Map();
+function draw(){
+  const ul=$('list');ul.textContent='';rows.clear();
+  for(const p of people){
+    const li=document.createElement('li'),b=document.createElement('button');
+    b.className='name';b.dataset.i=String(p.name).split(/\s+/).slice(0,2).map(w=>[...w][0]||'').join('').toUpperCase();b.textContent=p.name;b.onclick=()=>toggle(p.id);li.append(b);
+    if(editing){
+      const x=document.createElement('button');x.textContent='Remove';
+      x.onclick=async()=>{if(x.textContent==='Remove'){x.textContent='Sure?';return}
+        try{await api('devotees/'+p.id,{method:'DELETE'});refresh()}catch(e){fail(e)}};
+      li.append(x);
+    }
+    ul.append(li);rows.set(p.id,{li,name:p.name.toLowerCase()});
+  }
+  paint();
+}
+function paint(){
+  const q=$('q').value.trim().toLowerCase();let exact=false;
+  rows.forEach((r,id)=>{r.li.classList.toggle('on',present.has(id));r.li.hidden=!r.name.includes(q);if(r.name===q)exact=true});
+  $('total').textContent=present.size+guests;
+  $('break').textContent=ready?`${present.size} devotees + ${guests} guests · ${rows.size} names in list`:'Loading…';
+  $('addq').hidden=!ready||!q||exact;
+  $('addq').textContent='Add "'+$('q').value.trim()+'" and mark present';
+  drawDash();
+}
+function drawDash(){
+  const open=$('date').value,today=iso(new Date());
+  const h=hist.find(x=>x.day===open);if(h&&ready)h.total=present.size+guests;
+  const past=hist.filter(x=>x.day<=today),last=past.find(x=>x.day<today);
+  $('s-last').textContent=last&&last.total?last.total:'–';
+  const max=Math.max(0,...hist.map(x=>x.total)),box=$('hlist');box.textContent='';
+  for(const x of hist){
+    const b=document.createElement('button'),a=document.createElement('span'),t=document.createElement('span'),bar=document.createElement('i'),v=document.createElement('span');
+    b.className='bar';if(x.day===open)b.style.fontWeight='700';
+    a.textContent=new Date(x.day+'T00:00').toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+    bar.style.width=(max?x.total/max*100:0)+'%';t.append(bar);v.textContent=x.total||'No data';
+    b.append(a,t,v);b.onclick=()=>{$('date').value=x.day;$('date').onchange();$('dash').classList.remove('open')};
+    box.append(b);
+  }
+}
+$('q').oninput=paint;
+$('date').onchange=()=>{ready=false;present=new Set();guests=0;$('saved').textContent='';paint();refresh()};
+$('gplus').onclick=()=>ready&&change('guests/'+$('date').value+'?delta=1','POST');
+$('gminus').onclick=()=>ready&&change('guests/'+$('date').value+'?delta=-1','POST');
+$('addq').onclick=async()=>{
+  try{const p=await api('devotees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('q').value})});
+    $('q').value='';await change('attendance/'+$('date').value+'/'+p.id,'PUT');refresh()}catch(e){fail(e)}
+};
+async function addNames(list){
+  let n=0;for(const name of list.map(x=>x.trim()).filter(Boolean)){await api('devotees',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});n++}
+  return n;
+}
+$('import').onclick=async()=>{try{const n=await addNames($('bulk').value.split('\n'));$('bulk').value='';note(n+' names processed.');refresh()}catch(e){fail(e)}};
+async function sendFile(params){
+  const f=new FormData();f.append('file',$('file').files[0]);
+  return api('upload?'+params,{method:'POST',body:f});
+}
+async function preview(column){
+  try{const r=await sendFile('column='+column);
+    $('col').textContent='';r.columns.forEach((c,i)=>$('col').add(new Option(c,i)));$('col').value=r.column;
+    $('preview').textContent=r.count?'First names found: '+r.preview.join(', '):'This column is empty.';
+    $('addfile').textContent='Add '+r.count+' names';$('pick').hidden=false;
+  }catch(e){$('pick').hidden=true;note(e.message)}
+}
+$('file').onchange=()=>{$('pick').hidden=true;if($('file').files[0])preview(-1)};
+$('col').onchange=()=>preview($('col').value);
+$('addfile').onclick=async()=>{try{const r=await sendFile('commit=true&column='+$('col').value);
+  $('pick').hidden=true;$('file').value='';$('manage').open=false;note(r.added+' new names added.');refresh()}catch(e){fail(e)}};
+$('edit').onclick=()=>{editing=!editing;$('edit').textContent=editing?'Done removing':'Remove names';draw()};
+$('copy').onclick=async()=>{const t=`Sabha ${$('date').value}: ${$('total').textContent} devotees for prasad`;
+  try{await navigator.clipboard.writeText(t);note('Copied: '+t)}catch{note(t)}};
+$('save').onclick=async()=>{
+  $('saved').textContent='Checking…';
+  try{const a=await api('attendance/'+$('date').value);apply(a);$('saved').textContent=`✓ Saved in database: ${a.total} present on ${$('date').value}`}
+  catch(e){$('saved').textContent='Could not confirm. Check the connection and tap Save again.'}
+};
+$('opendash').onclick=()=>$('dash').classList.add('open');
+$('closedash').onclick=()=>$('dash').classList.remove('open');
+refresh();setInterval(()=>{if(!document.hidden)refresh()},5000);
+</script>
+<script>
+(()=>{const g=i=>document.getElementById(i);
+const show=v=>{g('welcome').hidden=!v;document.querySelector('main').inert=v;g('dash').inert=v;document.body.style.overflow=v?'hidden':''};
+g('start').onclick=()=>show(false);
+g('seehist').onclick=()=>{show(false);g('opendash').click()};
+g('home').onclick=()=>show(true);
+show(true)})();
+</script>
+<style id="modern">
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600;700&display=swap');
+:root{--bg:#fbf6ef;--card:#fff;--ink:#2a1c14;--mute:#76665b;--line:#eee2d4;--acc:#c2500c;--on:#137a48;--onbg:#e6f6ec;--shadow:0 6px 20px rgba(110,55,15,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#17110e;--card:#231a15;--ink:#f8efe6;--mute:#b6a597;--line:#3a2d25;--acc:#ff9142;--on:#74dca5;--onbg:#153424;--shadow:0 6px 20px rgba(0,0,0,.3)}}
+body{font-family:Inter,system-ui,sans-serif}
+h1,h2,#total,.tiles b,#welcome h2{font-family:Fraunces,Georgia,serif}
+button,input,textarea,select{border-radius:14px;transition:transform .12s,box-shadow .2s,background .2s}
+button:active{transform:scale(.97)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.primary{background:linear-gradient(135deg,#b83a0e,#d9680c);border:0;color:#fff;font-weight:600;box-shadow:0 8px 18px rgba(194,80,12,.3)}
+header{border-bottom:0}
+h1{font-size:20px;margin-right:auto}
+#home{padding:8px 12px}
+.total{background:linear-gradient(135deg,#7c1d12,#b8430c 60%,#c96510);color:#fff;border-radius:24px;padding:10px 12px;margin:8px 0;box-shadow:var(--shadow)}
+#total{color:#fff;font-size:60px}
+.total .sub{color:#fff}
+#q{border-radius:999px;padding:14px 20px;box-shadow:var(--shadow)}
+li .name{justify-content:flex-start;gap:12px;border-radius:16px;box-shadow:var(--shadow);padding:8px 14px 8px 8px}
+li .name::before{content:attr(data-i);flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--line);color:var(--ink);font-size:13px;font-weight:700}
+li.on .name::before{background:var(--on);color:var(--card)}
+li.on .name::after{margin-left:auto}
+details,.tiles div{border-radius:18px;box-shadow:var(--shadow)}
+.tiles div{padding:12px 14px}.tiles b{font-size:32px}
+.bar{box-shadow:none}.bar i{border-left:0;background:linear-gradient(90deg,#b83a0e,#e07a12);border-radius:0 6px 6px 0}
+#welcome{position:fixed;inset:0;z-index:20;overflow-y:auto;display:flex;padding:24px;box-sizing:border-box;text-align:center;color:#fff;background:radial-gradient(circle at 50% 18%,#e8860f 0,#b23c0c 38%,#4a0f14 100%)}
+#welcome>div{margin:auto;max-width:420px;width:100%;animation:rise .6s ease both}
+#welcome svg{width:120px;height:120px}
+#welcome h2{font-size:clamp(36px,10vw,52px);line-height:1.08;margin:12px 0}
+#welcome p{margin:8px 0;font-size:16px}
+#when{display:inline-block;border:1px solid rgba(255,255,255,.45);border-radius:999px;padding:8px 16px;margin:12px 0 24px;font-weight:600}
+#welcome button{display:block;width:100%;margin-top:12px;padding:16px;font-weight:700;font-size:17px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff}
+#welcome #start{background:#fff;color:#8a2a0b;border-color:#fff}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+header .top{flex-wrap:wrap}
+header .top h1{flex:1 1 100%}
+#date{flex:1;min-width:0}
+</style>
+<style id="pro">
+#welcome{background:var(--bg);color:var(--ink);border-top:6px solid var(--acc)}
+#welcome>div{text-align:left}
+#welcome .eyebrow{font-size:13px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+#welcome h2{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spacing:-.02em;font-size:clamp(34px,9vw,46px);margin:10px 0 14px}
+#welcome p{color:var(--mute)}
+#when{display:block;border:0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;margin:24px 0 12px;color:var(--ink)}
+#welcome button{border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:16px;font-weight:600}
+#welcome #start{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+h1,h2,#total,.tiles b{font-family:Inter,system-ui,sans-serif}
+.total{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:14px}
+.total #total{color:var(--ink)}.total .sub{color:var(--mute)}
+.primary{background:var(--acc);box-shadow:none}
+@media (prefers-color-scheme:dark){.primary{color:#1d0f06}}
+#q,li .name,details,.tiles div{border-radius:10px;box-shadow:none}
+</style>
+<style id="insp">
+#welcome{background:var(--bg);border-top:0;padding:0 24px 32px;display:block}
+#welcome>div{max-width:760px;margin:0 auto;text-align:left}
+#welcome .nav{display:flex;justify-content:space-between;gap:12px;padding:16px 0;border-bottom:1px solid var(--line);font-weight:700}
+#welcome .nav span+span{font-weight:500;color:var(--mute)}
+#welcome .hello{font-family:Georgia,serif;font-style:italic;font-size:20px;margin:40px 0 4px;color:var(--acc)}
+#welcome h2{font-family:Georgia,'Times New Roman',serif;font-size:clamp(38px,9vw,64px);font-weight:700;margin:12px 0 16px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 8px}
+#welcome .cta button{width:auto;flex:1 1 180px;border-radius:999px;margin:0}
+#welcome #start{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){#welcome #start{color:#1d0f06}}
+#welcome #when{margin:16px 0 0}
+#welcome h3{font-family:Georgia,serif;font-size:26px;margin:36px 0 12px}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;list-style:none;padding:0;margin:0}
+.steps li{display:block;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0}
+.steps b{display:block;font-family:Georgia,serif;font-size:28px;color:var(--acc)}
+.steps strong{display:block;margin:6px 0 2px}.steps span{color:var(--mute);font-size:14px}
+</style>
+</body>
+</html>

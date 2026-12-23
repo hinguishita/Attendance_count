@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+sqlalchemy
+openpyxl
+python-multipart
+psycopg[binary]
+pymysql
+cryptography
