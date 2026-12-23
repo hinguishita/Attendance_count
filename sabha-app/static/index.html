@@ -81,6 +81,8 @@ textarea{width:100%;margin:8px 0}
   <p class="sub">Or paste names, one per line.</p>
   <textarea id="bulk" rows="6" placeholder="Ramesh Patel&#10;Suresh Shah"></textarea>
   <div class="row"><button id="import" class="primary">Add these names</button><button id="edit">Remove names</button></div>
+  <p class="sub">Excel cleanup removes imported names and their attendance from this app. The original workbook is not stored here.</p>
+  <button id="deleteimported" style="width:100%">Delete Excel-imported names and attendance</button>
   <div class="row"><button id="copy">Copy today's count for the kitchen</button></div>
 </details>
 
@@ -187,6 +189,7 @@ function drawDash(){
 }
 $('q').oninput=paint;
 $('date').onchange=()=>{ready=false;present=new Set();guests=0;$('saved').textContent='';paint();refresh()};
+$('manage').addEventListener('toggle',()=>{document.querySelector('header').style.position=$('manage').open?'static':'sticky'});
 $('gplus').onclick=()=>ready&&change('guests/'+$('date').value+'?delta=1','POST');
 $('gminus').onclick=()=>ready&&change('guests/'+$('date').value+'?delta=-1','POST');
 $('addq').onclick=async()=>{
@@ -213,6 +216,10 @@ $('file').onchange=()=>{$('pick').hidden=true;if($('file').files[0])preview(-1)}
 $('col').onchange=()=>preview($('col').value);
 $('addfile').onclick=async()=>{try{const r=await sendFile('commit=true&column='+$('col').value);
   $('pick').hidden=true;$('file').value='';$('manage').open=false;note(r.added+' new names added.');refresh()}catch(e){fail(e)}};
+$('deleteimported').onclick=async()=>{
+  if(!confirm('Permanently delete all Excel-imported names and their attendance records from this app? This cannot be undone.'))return;
+  try{const r=await api('devotees/imported',{method:'DELETE'});note(r.deleted+' Excel-imported names and their attendance records deleted.');refresh()}catch(e){fail(e)}
+};
 $('edit').onclick=()=>{editing=!editing;$('edit').textContent=editing?'Done removing':'Remove names';draw()};
 $('copy').onclick=async()=>{const t=`Sabha ${$('date').value}: ${$('total').textContent} devotees for prasad`;
   try{await navigator.clipboard.writeText(t);note('Copied: '+t)}catch{note(t)}};

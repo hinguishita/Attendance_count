@@ -28,3 +28,8 @@ it has no HTTPS or user accounts.
 
 ## Backup
 With SQLite all data is in `sabha.db`. Stop the app and copy that file.
+
+## Delete Excel imports
+In **Add names / manage list**, choose **Delete Excel-imported names and attendance** and confirm.
+This permanently removes imported names and their attendance records from the app; manually added
+names are kept. The original workbook is not stored by the app and cannot be deleted from your computer.

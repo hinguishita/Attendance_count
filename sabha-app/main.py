@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse
 from openpyxl import load_workbook
 from pydantic import BaseModel
 from sqlalchemy import (Boolean, Column, Date as SqlDate, ForeignKey, Integer, String,
-                        create_engine, func, select)
+                        create_engine, delete, func, inspect, select, text)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, declarative_base
 
@@ -32,6 +32,7 @@ class Devotee(Base):
     name = Column(String(80), nullable=False)
     key = Column(String(160), nullable=False, unique=True)  # lowercase name, blocks duplicates
     active = Column(Boolean, nullable=False, default=True)  # removed names keep their history
+    source = Column(String(16), nullable=False, default="manual")
 
 
 class Attendance(Base):
@@ -47,6 +48,11 @@ class Guests(Base):
 
 
 Base.metadata.create_all(engine)
+if "source" not in {column["name"] for column in inspect(engine).get_columns("devotees")}:
+    with engine.begin() as connection:
+        connection.execute(text(
+            "ALTER TABLE devotees ADD COLUMN source VARCHAR(16) NOT NULL DEFAULT 'manual'"
+        ))
 
 
 def get_db():
@@ -63,7 +69,7 @@ app = FastAPI(title="Sabha Attendance")
 api = {"dependencies": [Depends(check_pin)]}
 
 
-def add_names(db: Session, names) -> int:
+def add_names(db: Session, names, source: str = "manual") -> int:
     """Add new names, re-activate removed ones, skip duplicates."""
     have = {d.key: d for d in db.scalars(select(Devotee))}
     added = 0
@@ -73,12 +79,15 @@ def add_names(db: Session, names) -> int:
             continue
         key = name.lower()
         if key not in have:
-            have[key] = Devotee(name=name, key=key, active=True)
+            have[key] = Devotee(name=name, key=key, active=True, source=source)
             db.add(have[key])
             added += 1
         elif not have[key].active:
             have[key].active = True
+            have[key].source = source
             added += 1
+        elif source == "manual" and have[key].source == "excel":
+            have[key].source = "manual"
     db.commit()
     return added
 
@@ -108,6 +117,16 @@ def create_devotee(body: NewDevotee, db: Session = Depends(get_db)):
     if not d:
         raise HTTPException(400, "Name is empty")
     return {"id": d.id, "name": d.name}
+
+
+@app.delete("/api/devotees/imported", **api)
+def delete_imported_devotees(db: Session = Depends(get_db)):
+    ids = list(db.scalars(select(Devotee.id).where(Devotee.source == "excel")))
+    if ids:
+        db.execute(delete(Attendance).where(Attendance.devotee_id.in_(ids)))
+        db.execute(delete(Devotee).where(Devotee.id.in_(ids)))
+        db.commit()
+    return {"deleted": len(ids)}
 
 
 @app.delete("/api/devotees/{devotee_id}", **api)
@@ -153,7 +172,7 @@ def upload(file: UploadFile = File(...), column: int = -1, commit: bool = False,
             len(r) > i and sum(c.isalpha() for c in r[i]) >= 2 for r in rows))
     names = [r[column] for r in rows[1 if has_header else 0:] if len(r) > column and r[column]]
     if commit:
-        return {"added": add_names(db, names)}
+        return {"added": add_names(db, names, source="excel")}
     columns = [first[i] if has_header and first[i] else f"Column {i + 1}" for i in range(width)]
     return {"columns": columns, "column": column, "preview": names[:4], "count": len(names)}
 
